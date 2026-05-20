@@ -265,10 +265,10 @@ function renderTree(tree, currentFile = null, level = 0) {
     html += `
       <li class="folder">
         <div class="folder-header" onclick="toggleFolder('${folderId}')">
-          <span class="folder-icon">📁</span>
+          <span class="folder-icon" style="transform: rotate(-90deg)">📁</span>
           <span class="folder-name">${folder}</span>
         </div>
-        <ul id="${folderId}" class="folder-content">
+        <ul id="${folderId}" class="folder-content collapsed">
           ${renderTree(tree[folder], currentFile, level + 1)}
         </ul>
       </li>
@@ -276,10 +276,10 @@ function renderTree(tree, currentFile = null, level = 0) {
   });
 
   files.forEach(file => {
-    const isActive = file === currentFile ? ' class="active"' : '';
+    const liClass = file === currentFile ? 'file active' : 'file';
     const displayName = path.basename(file, '.md');
     const encodedPath = file.split(path.sep).map(encodeURIComponent).join('/');
-    html += `<li class="file"${isActive}><a href="/view/${encodedPath}">📄 ${displayName}</a></li>`;
+    html += `<li class="${liClass}"><a href="/view/${encodedPath}">📄 ${displayName}</a></li>`;
   });
 
   return html;
@@ -790,10 +790,16 @@ function renderPage(title, content, fileTree, currentFile = null) {
       if (folder.classList.contains('collapsed')) {
         folder.classList.remove('collapsed');
         folder.style.maxHeight = folder.scrollHeight + 'px';
+        folder.addEventListener('transitionend', () => {
+          if (!folder.classList.contains('collapsed')) folder.style.maxHeight = 'none';
+        }, { once: true });
         icon.style.transform = 'rotate(0deg)';
       } else {
-        folder.classList.add('collapsed');
-        folder.style.maxHeight = '0';
+        folder.style.maxHeight = folder.scrollHeight + 'px';
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          folder.classList.add('collapsed');
+          folder.style.maxHeight = '0';
+        }));
         icon.style.transform = 'rotate(-90deg)';
       }
     }
@@ -1010,9 +1016,22 @@ function renderPage(title, content, fileTree, currentFile = null) {
         content.style.marginLeft = savedWidth + 'px';
       }
 
-      document.querySelectorAll('.folder-content').forEach(folder => {
-        folder.style.maxHeight = folder.scrollHeight + 'px';
-      });
+      // Expand only the folders that contain the active file, no animation
+      const activeFile = document.querySelector('.sidebar li.file.active');
+      if (activeFile) {
+        let el = activeFile.parentElement;
+        while (el && !el.classList.contains('sidebar-content')) {
+          if (el.classList.contains('folder-content')) {
+            el.style.transition = 'none';
+            el.classList.remove('collapsed');
+            el.style.maxHeight = 'none';
+            const icon = el.previousElementSibling && el.previousElementSibling.querySelector('.folder-icon');
+            if (icon) icon.style.transform = 'rotate(0deg)';
+            requestAnimationFrame(() => el.style.transition = '');
+          }
+          el = el.parentElement;
+        }
+      }
 
       mermaid.initialize({ startOnLoad: true, theme: 'default' });
     });
