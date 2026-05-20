@@ -1,0 +1,27 @@
+services:
+  markview:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: markview
+    ports:
+      - "3000:3000"
+    volumes:
+      # Mount the data folder so you can add files without rebuilding
+      - ./data:/app/data:ro
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/list', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      - markview-network
+
+networks:
+  markview-network:
+    driver: bridge
